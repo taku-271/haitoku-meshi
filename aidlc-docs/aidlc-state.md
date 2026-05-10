@@ -2,9 +2,10 @@
 
 ## Project Information
 - **Project Name**: 背徳飯デリバリーサービス
-- **Project Type**: Greenfield
+- **Project Type**: Brownfield（機能追加セッション）
 - **Start Date**: 2026-05-07T00:00:00Z
-- **Current Stage**: INCEPTION - Workspace Detection
+- **Feature Addition Date**: 2026-05-10T00:00:00Z
+- **Current Stage**: INCEPTION - Requirements Analysis（新機能追加）
 
 ## Workspace State
 - **Existing Code**: No
@@ -24,7 +25,7 @@
 
 ## Stage Progress
 
-### INCEPTION PHASE
+### INCEPTION PHASE（初回 2026-05-07）
 - [x] Workspace Detection — Completed 2026-05-07T00:00:00Z
 - [ ] Reverse Engineering — SKIPPED (Greenfield)
 - [x] Requirements Analysis — Completed 2026-05-07T00:01:00Z
@@ -32,6 +33,15 @@
 - [x] Workflow Planning — Completed 2026-05-07T00:02:00Z
 - [x] Application Design — Completed 2026-05-07T00:04:00Z
 - [x] Units Generation — Completed 2026-05-07T00:06:00Z
+
+### INCEPTION PHASE（新機能追加 2026-05-10）
+- [x] Workspace Detection — Completed 2026-05-10T00:00:00Z
+- [ ] Reverse Engineering — SKIPPED (既存アーティファクトあり)
+- [x] Requirements Analysis — Completed 2026-05-10T00:01:00Z (FR-09, FR-10, FR-11追加)
+- [ ] User Stories — SKIPPED（前回踏襲・機能仕様明確）
+- [x] Workflow Planning — Completed 2026-05-10T00:02:00Z
+- [x] Application Design — Completed 2026-05-10T00:04:00Z
+- [x] Units Generation — Completed 2026-05-10T00:06:00Z
 
 ### CONSTRUCTION PHASE
 - [ ] Per-Unit Loop (TBD after Units Generation)

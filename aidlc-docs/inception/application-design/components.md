@@ -62,6 +62,49 @@
   - 決済履歴の管理
 - **API エンドポイント**: `/payments/*`
 
+### ConciergeFunction
+- **目的**: AI背徳コンシェルジュ（パーソナライズ推薦）
+- **責務**:
+  - 疲弊度・我慢した食べ物・歩数の3入力を受け取る
+  - ユーザーの過去入力履歴をDynamoDBから取得しプロンプトに組み込む
+  - Amazon Bedrock（Claude）を呼び出して許可証テキストを生成
+  - Lambda Response Streaming でフロントエンドへ逐次レスポンスを返す
+  - 入力履歴をDynamoDB（concierge-history-table）へ保存
+  - 推薦商品IDリストをCatalogFunctionから取得しリンクとして付与
+- **API エンドポイント**: `/concierge/*`（Lambda URL / Streaming対応）
+
+### PointsFunction
+- **目的**: 背徳ポイントの計算・管理
+- **責務**:
+  - OrderFunctionが発火したEventBridgeイベント（ORDER_COMPLETED）を非同期受信
+  - ポイント算出（時間帯係数 × 頻度係数 × カロリー係数）
+  - 計算済みポイントをDynamoDB（points-table）へ保存
+  - ユーザーのポイント残高・履歴の取得API
+  - ポイント有効期限（90日）管理
+- **API エンドポイント**: `/points/*`（残高・履歴取得）
+- **EventBridgeトリガー**: `ORDER_COMPLETED` イベント
+
+### RankingFunction
+- **目的**: ランキング集計バッチ処理
+- **責務**:
+  - EventBridge Scheduled Rule により週次・月次で自動起動
+  - points-tableからポイントデータを集計
+  - 週次・月次・累計ランキングスナップショットをranking-tableへ保存
+  - 集計完了後にCouponFunctionを呼び出してクーポン配布を開始
+  - ランキングデータの取得API
+- **API エンドポイント**: `/rankings/*`（ランキング閲覧）
+- **EventBridgeトリガー**: Scheduled Rule（週次月曜00:00 / 月次1日00:00 JST）
+
+### CouponFunction
+- **目的**: クーポン生成・配布・管理
+- **責務**:
+  - RankingFunctionからの呼び出しでランク帯別クーポンを生成
+  - 対象ユーザーへクーポンを配布（coupons-tableへ保存）
+  - NotificationServiceと連携してクーポン獲得メールを送信
+  - クーポンの利用処理（注文フローでの適用確認）
+  - 管理者向けクーポン設定・一覧API
+- **API エンドポイント**: `/coupons/*`（ユーザー閲覧・管理者設定）
+
 ---
 
 ## フロントエンド — Webアプリケーション
@@ -76,6 +119,8 @@
   - 注文履歴・リピート注文
   - ユーザー登録・ログイン（Email / SNS）
   - プロフィール・住所管理
+  - **[新規] AI背徳コンシェルジュページ**（疲弊度入力 → ストリーミング許可証表示 → メニューリンク）
+  - **[新規] 背徳ポイント・ランキングページ**（ポイント残高・履歴・週次/月次/累計ランキング）
 - **技術**: Next.js 14, TypeScript, Tailwind CSS, shadcn/ui, Zustand
 
 ### admin-web（Next.js — 別プロジェクト）
@@ -83,6 +128,9 @@
 - **責務**:
   - 店舗オーナー: 店舗情報管理・メニュー管理・注文受付・在庫管理
   - 管理者（Admin）: 全店舗管理・ユーザー管理・売上ダッシュボード
+  - **[新規] コンシェルジュ利用ログ確認**（ユーザー別リクエスト・AI応答履歴）
+  - **[新規] ポイント係数設定**（時間帯係数・頻度係数・カロリー係数の管理画面）
+  - **[新規] クーポン管理**（ランク帯別割引率設定・発行済みクーポン一覧）
 - **技術**: Next.js 14, TypeScript, Tailwind CSS, shadcn/ui, Zustand
 
 ---
@@ -95,6 +143,8 @@
   - consumer-web と同等の顧客向け機能
   - プッシュ通知（注文ステータス更新）
   - 生体認証ログイン（将来対応）
+  - **[新規] AI背徳コンシェルジュ画面**（consumer-webと同等機能）
+  - **[新規] 背徳ポイント・ランキング画面**（consumer-webと同等機能）
 - **技術**: React Native, Expo, TypeScript, React Native Paper, Zustand
 
 ---
@@ -107,8 +157,10 @@
   - APIクライアント（Axios ベース、認証ヘッダー自動付与）
   - 共通 TypeScript 型定義（DTO・エンティティ型）
   - カスタム React Hooks（useCart, useOrders, useAuth, useCatalog 等）
+  - **[新規] Hooks**: useConcierge, usePoints, useRanking, useCoupons
+  - **[新規] Streaming対応APIクライアント**（ConciergeFunction用Server-Sent Events対応）
   - バリデーションユーティリティ
-  - 定数・列挙型（OrderStatus, PaymentMethod 等）
+  - 定数・列挙型（OrderStatus, PaymentMethod, PointsCoefficient 等）
 
 ---
 
@@ -125,3 +177,7 @@
   - IAM ロール・ポリシー定義
   - EventBridge ルール（非同期処理）
   - CDK Pipeline（CI/CD）
+  - **[新規] Amazon Bedrock IAMロール・ポリシー**（ConciergeFunction用モデルアクセス権限）
+  - **[新規] ConciergeFunction Lambda URL**（RESPONSE_STREAM モード・CORS設定）
+  - **[新規] DynamoDB テーブル追加**: concierge-history-table / points-table / ranking-table / coupons-table
+  - **[新規] EventBridge Scheduled Rules**: 週次ランキング集計（月曜00:00 JST）/ 月次ランキング集計（毎月1日00:00 JST）

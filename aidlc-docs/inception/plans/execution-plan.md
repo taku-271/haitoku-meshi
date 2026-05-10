@@ -2,6 +2,152 @@
 
 ---
 
+## ━━ 新機能追加セクション（2026-05-10） ━━
+
+### 追加機能
+1. **AI背徳コンシェルジュ** — Amazon Bedrock + 入力履歴蓄積 + メニューリンク付き許可証
+2. **背徳ポイント＆ランキング** — ポイント算出・週次/月次/累計ランキング・ランク帯別クーポン配布
+3. **管理者向け新機能管理** — ログ確認・係数設定・クーポン管理
+
+### 変更インパクト評価（新機能追加）
+
+| 項目 | 評価 | 詳細 |
+|------|------|------|
+| **ユーザー向け変更** | Yes | 新規UI: コンシェルジュページ・ランキングページ（consumer-web/mobile-app） |
+| **構造的変更** | Medium | 既存Lambdaアーキテクチャへの新Lambda追加 |
+| **データモデル変更** | Yes | 新規テーブル: ConciergeHistory、Points、RankingSnapshot、Coupons |
+| **API変更** | Yes | 新規エンドポイント: /concierge、/points、/rankings、/coupons |
+| **NFRインパクト** | Yes | AI推論レイテンシ（Bedrock）・ランキング集計スケーラビリティ |
+
+### リスク評価（新機能追加）
+
+| 項目 | 評価 |
+|------|------|
+| **リスクレベル** | Medium |
+| **ロールバック複雑度** | Easy（新Lambdaと新テーブルの追加のみ、既存機能を破壊しない） |
+| **テスト複雑度** | Moderate（Bedrock統合テスト・EventBridgeバッチテストが必要） |
+| **主なリスク** | Bedrockレスポンスタイム（2〜5秒）、ランキング集計のデータ量増加 |
+
+### ステージ判定（新機能追加）
+
+**INCEPTION PHASE（残り）:**
+
+| ステージ | 判定 | 理由 |
+|---------|------|------|
+| User Stories | **SKIP** | 機能仕様明確・前回セッション踏襲 |
+| Application Design | **EXECUTE** | 新コンポーネント（ConciergeFunction, PointsFunction, RankingFunction）とサービス層設計が必要 |
+| Units Generation | **EXECUTE** | 2ユニットへ分解: concierge-feature / points-ranking-feature |
+
+**CONSTRUCTION PHASE（各ユニット）:**
+
+| ステージ | 判定 | 理由 |
+|---------|------|------|
+| Functional Design | **EXECUTE** | 新データモデル（ConciergeHistory, Points, RankingEntry, Coupon）・ポイント計算ロジック定義 |
+| NFR Requirements | **EXECUTE** | Bedrockレイテンシ要件・ランキング集計パフォーマンス・結果整合性の方針決定 |
+| NFR Design | **EXECUTE** | NFR Requirements に続いて実行 |
+| Infrastructure Design | **EXECUTE** | Bedrock IAMロール・新DynamoDBテーブル・EventBridgeスケジュール・新Lambda設計 |
+| Code Generation | **EXECUTE** | 常に実行 |
+| Build and Test | **EXECUTE** | 常に実行 |
+
+### 新機能ユニット構成
+
+| # | ユニット名 | 内容 |
+|---|---------|------|
+| Unit A | **concierge-feature** | ConciergeLambda + Bedrock呼び出し + ConciergeHistory DynamoDB + consumer-web/mobile-app UI |
+| Unit B | **points-ranking-feature** | PointsLambda + RankingLambda + EventBridge定期集計 + CouponDistribution + admin-web設定画面 |
+
+### ワークフロー可視化（新機能追加）
+
+```mermaid
+flowchart TD
+    Start(["新機能追加"])
+
+    subgraph INCEPTION2["INCEPTION PHASE (新機能)"]
+        WD2["Workspace Detection<br/><b>COMPLETED</b>"]
+        RA2["Requirements Analysis<br/><b>COMPLETED</b>"]
+        US2["User Stories<br/><b>SKIPPED</b>"]
+        WP2["Workflow Planning<br/><b>IN PROGRESS</b>"]
+        AD2["Application Design<br/><b>EXECUTE</b>"]
+        UG2["Units Generation<br/><b>EXECUTE</b>"]
+    end
+
+    subgraph CONSTRUCTION2["CONSTRUCTION PHASE"]
+        FD2["Functional Design<br/><b>EXECUTE per-unit</b>"]
+        NFRA2["NFR Requirements<br/><b>EXECUTE per-unit</b>"]
+        NFRD2["NFR Design<br/><b>EXECUTE per-unit</b>"]
+        ID2["Infrastructure Design<br/><b>EXECUTE per-unit</b>"]
+        CG2["Code Generation<br/><b>EXECUTE per-unit</b>"]
+        BT2["Build and Test<br/><b>EXECUTE</b>"]
+    end
+
+    subgraph OPERATIONS2["OPERATIONS PHASE"]
+        OPS2["Operations<br/><b>PLACEHOLDER</b>"]
+    end
+
+    Start --> WD2
+    WD2 --> RA2
+    RA2 -.-> US2
+    RA2 --> WP2
+    WP2 --> AD2
+    AD2 --> UG2
+    UG2 --> FD2
+    FD2 --> NFRA2
+    NFRA2 --> NFRD2
+    NFRD2 --> ID2
+    ID2 --> CG2
+    CG2 -.->|次のUnit| FD2
+    CG2 --> BT2
+    BT2 -.-> OPS2
+    BT2 --> End2(["Complete"])
+
+    style WD2 fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style RA2 fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style WP2 fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style CG2 fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style BT2 fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style US2 fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray:5 5,color:#000
+    style OPS2 fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray:5 5,color:#000
+    style AD2 fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray:5 5,color:#000
+    style UG2 fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray:5 5,color:#000
+    style FD2 fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray:5 5,color:#000
+    style NFRA2 fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray:5 5,color:#000
+    style NFRD2 fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray:5 5,color:#000
+    style ID2 fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray:5 5,color:#000
+    style INCEPTION2 fill:#BBDEFB,stroke:#1565C0,stroke-width:3px,color:#000
+    style CONSTRUCTION2 fill:#C8E6C9,stroke:#2E7D32,stroke-width:3px,color:#000
+    style OPERATIONS2 fill:#FFF59D,stroke:#F57F17,stroke-width:3px,color:#000
+    style Start fill:#CE93D8,stroke:#6A1B9A,stroke-width:3px,color:#000
+    style End2 fill:#CE93D8,stroke:#6A1B9A,stroke-width:3px,color:#000
+
+    linkStyle default stroke:#333,stroke-width:2px
+```
+
+### テキスト表現（代替）
+
+```
+INCEPTION PHASE（新機能追加）:
+  [x] Workspace Detection    — COMPLETED
+  [x] Requirements Analysis  — COMPLETED（FR-09, FR-10, FR-11 追加）
+  [-] User Stories           — SKIPPED
+  [~] Workflow Planning      — IN PROGRESS
+  [ ] Application Design     — EXECUTE（新コンポーネント設計）
+  [ ] Units Generation       — EXECUTE（2ユニット: concierge / points-ranking）
+
+CONSTRUCTION PHASE（各ユニット）:
+  [ ] Functional Design      — EXECUTE（新データモデル・ポイントロジック）
+  [ ] NFR Requirements       — EXECUTE（Bedrockレイテンシ・ランキング性能）
+  [ ] NFR Design             — EXECUTE
+  [ ] Infrastructure Design  — EXECUTE（Bedrock/EventBridge/DynamoDB追加）
+  [ ] Code Generation        — EXECUTE（常に実行）
+  [ ] Build and Test         — EXECUTE（常に実行）
+```
+
+---
+
+## ━━ 初回プロジェクトセクション（2026-05-07、参照用） ━━
+
+---
+
 ## 1. 詳細分析サマリー
 
 ### 変更インパクト評価

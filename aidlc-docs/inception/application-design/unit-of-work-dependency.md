@@ -82,3 +82,6 @@ Unit 3   Unit 4   Unit 5
 | LINE Pay API | Unit 2 | LINE Pay決済 |
 | Google OAuth | Unit 1 (Cognito設定) | SNSログイン |
 | LINE Login | Unit 1 (Cognito設定) | SNSログイン |
+| **Amazon Bedrock** 🆕 | Unit 1 (IAM定義), Unit 2 (ConciergeFunction利用) | AI推薦テキスト生成（Claude） |
+| **EventBridge Scheduled** 🆕 | Unit 1 (ルール定義), Unit 2 (RankingFunctionトリガー) | 週次・月次ランキング集計バッチ |
+| **Lambda URL** 🆕 | Unit 1 (設定), Unit 2/3/5 (利用) | ConciergeFunction Response Streaming |

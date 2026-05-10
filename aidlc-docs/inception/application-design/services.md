@@ -78,6 +78,101 @@ API Gateway
                 +-- AuthorizationService
 ```
 
+### ConciergeService
+- **目的**: AI推薦フローのオーケストレーション
+- **責務**:
+  - ユーザー入力受信 → 履歴ロード → Bedrockプロンプト構築 → ストリーミング呼び出し → 履歴保存 → 推薦商品リンク付与
+  - Bedrockのレスポンスをパースして商品カテゴリ・キーワードを抽出し CatalogFunction へ検索リクエスト
+  - ストリーミング応答とメニューリンクを合わせてフロントエンドへ返す
+- **連携コンポーネント**: ConciergeFunciton, CatalogFunction, DynamoDB（concierge-history-table）, Amazon Bedrock
+
+**コンシェルジュフロー:**
+```
+顧客: 疲弊度・我慢食・歩数を入力
+  → ConciergeFunction: 履歴取得（concierge-history-table）
+  → ConciergeFunction: Bedrockプロンプト構築（入力 + 過去履歴）
+  → Amazon Bedrock: ストリーミング推薦テキスト生成
+  → ConciergeFunction（並行）: Bedrockレスポンスをストリーミングでフロントへ送信
+  → ConciergeFunction（並行）: CatalogFunctionで推薦商品を検索・リンク生成
+  → ConciergeFunction: 入力履歴をDynamoDBへ保存
+  → フロントエンド: 許可証テキスト + メニューリンクを表示
+```
+
+### PointsRankingService
+- **目的**: ポイント算出・ランキング集計・クーポン配布フローのオーケストレーション
+- **責務**:
+  - 注文完了イベント受信 → ポイント計算 → 保存
+  - 定期バッチ: ランキング集計 → スナップショット保存 → クーポン配布 → 通知
+- **連携コンポーネント**: PointsFunction, RankingFunction, CouponFunction, NotificationService, EventBridge
+
+**ポイント付与フロー:**
+```
+OrderFunction: 注文確定
+  → EventBridge: ORDER_COMPLETED イベント発火
+  → PointsFunction: イベント受信
+  → PointsFunction: ポイント算出（時間帯係数×頻度係数×カロリー係数）
+  → DynamoDB（points-table）: ポイント保存
+```
+
+**ランキング集計・クーポン配布フロー:**
+```
+EventBridge Scheduled Rule（週次/月次）
+  → RankingFunction: ポイント集計 + ランキングスナップショット生成
+  → DynamoDB（ranking-table）: スナップショット保存
+  → CouponFunction: ランク帯別クーポン生成・配布
+  → DynamoDB（coupons-table）: クーポン保存
+  → NotificationService（SES）: クーポン獲得メール送信
+```
+
+---
+
+## サービス間インタラクション図
+
+```
+顧客リクエスト
+      |
+      v
+API Gateway
+      |
+      +-- AuthorizationService（Lambda Authorizer）
+      |         |
+      |    [認可済みリクエスト]
+      |
+      +-- OrderOrchestrationService
+      |         |
+      |         +-- OrderFunction → EventBridge（ORDER_COMPLETED）
+      |         +-- CatalogFunction
+      |         +-- StoreFunction
+      |         +-- PaymentFunction
+      |         +-- NotificationService
+      |
+      +-- ConciergeService
+      |         |
+      |         +-- ConciergeFunction（Lambda URL / Streaming）
+      |         +-- Amazon Bedrock
+      |         +-- CatalogFunction（商品リンク取得）
+      |
+      +-- StoreManagementService
+      |         |
+      |         +-- StoreFunction
+      |         +-- CatalogFunction
+      |         +-- AuthorizationService
+
+EventBridge（ORDER_COMPLETED）
+      |
+      +-- PointsRankingService
+                |
+                +-- PointsFunction（ポイント算出・保存）
+
+EventBridge（Scheduled: 週次/月次）
+      |
+      +-- PointsRankingService
+                |
+                +-- RankingFunction（集計・スナップショット）
+                +-- CouponFunction（クーポン生成・配布）
+                +-- NotificationService（クーポン獲得メール）
+```
+
 ---
 
 ## 非同期処理パターン
@@ -87,3 +182,7 @@ API Gateway
 | 決済完了 | PaymentFunction Webhook | OrderFunction → NotificationService |
 | 注文ステータス更新 | OrderFunction | NotificationService（メール） |
 | 店舗登録 | StoreManagementService | AuthorizationService（Cognito グループ追加） |
+| 注文完了（新規） | OrderFunction → EventBridge | PointsFunction（ポイント算出） |
+| 週次ランキング集計（新規） | EventBridge Scheduled（月曜00:00 JST） | RankingFunction → CouponFunction |
+| 月次ランキング集計（新規） | EventBridge Scheduled（毎月1日00:00 JST） | RankingFunction → CouponFunction |
+| クーポン配布完了（新規） | CouponFunction | NotificationService（クーポン獲得メール） |

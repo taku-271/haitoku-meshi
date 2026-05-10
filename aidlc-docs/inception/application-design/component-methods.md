@@ -92,6 +92,55 @@
 
 ---
 
+## ConciergeFunction
+
+| メソッド | 説明 | 入力 | 出力 |
+|---------|------|------|------|
+| `getRecommendation(userId, input)` | Bedrockを呼び出し許可証テキストをストリーミング生成 | userId, ConciergeInputDto | StreamingResponse |
+| `getHistory(userId, limit?)` | ユーザーのコンシェルジュ利用履歴取得 | userId, limit? | ConciergeHistory[] |
+| `saveHistory(userId, input, result)` | 入力・推薦結果を履歴として保存 | userId, input, result | void |
+| `listLogs(query)` | 管理者向け全ユーザー利用ログ一覧（admin） | AdminLogQueryDto | PaginatedResult\<ConciergeLog\> |
+
+---
+
+## PointsFunction
+
+| メソッド | 説明 | 入力 | 出力 |
+|---------|------|------|------|
+| `handleOrderCompleted(event)` | ORDER_COMPLETEDイベントを受信しポイント計算・保存 | EventBridgeEvent\<OrderCompleted\> | void |
+| `calculatePoints(order, coefficients)` | ポイント算出（時間帯×頻度×カロリー係数） | Order, PointsCoefficients | number |
+| `getUserPoints(userId)` | ユーザーのポイント残高取得 | userId | PointsBalance |
+| `getPointsHistory(userId, query)` | ポイント獲得履歴取得 | userId, PointsQueryDto | PaginatedResult\<PointsEvent\> |
+| `expirePoints(userId)` | 90日経過ポイントを失効処理 | userId | void |
+
+---
+
+## RankingFunction
+
+| メソッド | 説明 | 入力 | 出力 |
+|---------|------|------|------|
+| `aggregateWeeklyRanking(event)` | 週次ランキング集計（EventBridgeトリガー） | EventBridgeScheduledEvent | void |
+| `aggregateMonthlyRanking(event)` | 月次ランキング集計（EventBridgeトリガー） | EventBridgeScheduledEvent | void |
+| `buildRankingSnapshot(period, type)` | ポイント集計 → ランキングスナップショット生成・保存 | RankingPeriod, RankingType | RankingSnapshot |
+| `getRanking(type, period, limit?)` | ランキング取得（週次/月次/累計） | RankingType, RankingPeriod, limit? | RankingEntry[] |
+| `triggerCouponDistribution(snapshot)` | 集計完了後にCouponFunctionを呼び出す | RankingSnapshot | void |
+
+---
+
+## CouponFunction
+
+| メソッド | 説明 | 入力 | 出力 |
+|---------|------|------|------|
+| `distributeCoupons(snapshot, settings)` | ランク帯別クーポンを対象ユーザーへ配布 | RankingSnapshot, CouponSettings | void |
+| `generateCoupon(userId, tier, discount)` | クーポンを生成してcoupons-tableへ保存 | userId, CouponTier, discountRate | Coupon |
+| `getUserCoupons(userId)` | ユーザーの有効クーポン一覧取得 | userId | Coupon[] |
+| `applyCoupon(couponId, orderId)` | 注文へクーポン適用（有効性検証・使用済みマーク） | couponId, orderId | CouponApplyResult |
+| `getCouponSettings()` | 管理者: 現在のクーポン係数設定取得 | — | CouponSettings |
+| `updateCouponSettings(settings)` | 管理者: クーポン係数設定更新 | UpdateCouponSettingsDto | CouponSettings |
+| `listIssuedCoupons(query)` | 管理者: 発行済みクーポン一覧 | AdminCouponQueryDto | PaginatedResult\<Coupon\> |
+
+---
+
 ## shared-lib — Hooks & API Client
 
 ### API クライアント
@@ -115,3 +164,7 @@
 | `useStore(storeId)` | 店舗情報取得 | StoreState |
 | `useDeliveryArea(storeId, postalCode)` | 配達エリア確認 | DeliveryAreaState |
 | `usePayment()` | 決済フロー管理 | PaymentState |
+| `useConcierge(userId)` | コンシェルジュ推薦リクエスト（ストリーミング対応）・履歴取得 | ConciergeState |
+| `usePoints(userId)` | ポイント残高・履歴取得 | PointsState |
+| `useRanking(type, period)` | ランキング取得（週次/月次/累計） | RankingState |
+| `useCoupons(userId)` | 有効クーポン一覧取得・クーポン適用 | CouponsState |

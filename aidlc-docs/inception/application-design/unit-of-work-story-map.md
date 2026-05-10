@@ -13,9 +13,13 @@
 | NFR-01-1 | サーバーレスアーキテクチャ | infra-cdk（API GW + Lambda定義） |
 | NFR-02-1 | AWSプライマリクラウド | infra-cdk（全スタック） |
 | NFR-02-2 | 推奨AWSサービス構成 | infra-cdk（Cognito, DDB, S3, SES） |
+| NFR-02-2 🆕 | Amazon Bedrock / Lambda URL / EventBridge追加 | infra-cdk（新スタック追加） |
 | NFR-05-2 | Cognito JWT管理 | infra-cdk（Cognito設定）+ shared-lib（APIクライアント） |
 | — | TypeScript型定義（全DTO） | shared-lib/types |
 | — | APIクライアント + Hooks | shared-lib/hooks, shared-lib/api |
+| FR-09-1〜7 🆕 | コンシェルジュ型定義・useConcierge Hook・Streaming SSEクライアント | shared-lib/types, shared-lib/hooks, shared-lib/api |
+| FR-10-1〜6 🆕 | ポイント/ランキング/クーポン型定義・usePoints/useRanking/useCoupons Hook | shared-lib/types, shared-lib/hooks |
+| FR-11-1 🆕 | 管理用新API型定義 | shared-lib/types |
 
 ---
 
@@ -35,7 +39,7 @@
 | FR-04-3 | 営業時間・配達エリア設定 | StoreFunction |
 | FR-04-4 | 注文受付・ステータス管理（店舗側） | OrderFunction |
 | FR-05-1 | カート機能 | OrderFunction |
-| FR-05-2 | 注文確定フロー | OrderFunction |
+| FR-05-2 | 注文確定フロー + ORDER_COMPLETEDイベント発火 | OrderFunction → EventBridge |
 | FR-05-3 | 注文履歴 | OrderFunction |
 | FR-05-4 | リピート注文 | OrderFunction |
 | FR-06-1 | クレジットカード決済 | PaymentFunction（Stripe） |
@@ -43,6 +47,14 @@
 | FR-06-3 | 注文確認メール | PaymentFunction + SES |
 | FR-07-1 | 配達エリア確認 | StoreFunction |
 | FR-07-2 | 配達先住所管理 | UserFunction |
+| FR-09-1〜4 🆕 | コンシェルジュ入力受付・Bedrock呼び出し・ストリーミング応答・メニューリンク付与 | ConciergeFunction |
+| FR-09-5 🆕 | コンシェルジュ独立エンドポイント（Lambda URL） | ConciergeFunction Lambda URL |
+| FR-09-6 🆕 | 入力履歴蓄積・取得 | ConciergeFunction + concierge-history-table |
+| FR-10-1 🆕 | ポイント算出（時間帯×頻度×カロリー係数） | PointsFunction（EventBridgeトリガー） |
+| FR-10-2 🆕 | ポイント有効期限管理（90日） | PointsFunction |
+| FR-10-3 🆕 | 週次・月次・累計ランキング集計 | RankingFunction（EventBridge Scheduled） |
+| FR-10-5 🆕 | ランク帯別クーポン自動配布 | CouponFunction（RankingFunctionから呼び出し） |
+| FR-11-1 🆕 | コンシェルジュログAPI・ポイント係数設定API・クーポン管理API | ConciergeFunction / PointsFunction / CouponFunction |
 
 ---
 
@@ -60,6 +72,9 @@
 | FR-05-3,4 | 注文履歴・リピート注文 | OrderHistoryPage, OrderDetailPage |
 | FR-07-1 | 配達エリア確認 | DeliveryAreaCheck コンポーネント |
 | FR-07-2 | 住所管理 | ProfilePage > AddressBook |
+| FR-09-1〜6 🆕 | AI背徳コンシェルジュページ（入力UI + ストリーミング表示 + メニューリンク） | ConciergePage |
+| FR-10-3,4 🆕 | 背徳ポイント残高・履歴・ランキング閲覧 | PointsRankingPage |
+| FR-10-5 🆕 | 保有クーポン一覧表示 | PointsRankingPage > CouponsList |
 
 ---
 
@@ -73,6 +88,9 @@
 | FR-04-4 | 注文受付・ステータス管理 | OrderManagementPage, OrderDetailPage |
 | — | 売上ダッシュボード（管理者） | DashboardPage |
 | — | ユーザー管理（管理者） | UserManagementPage |
+| FR-11-1 🆕 | コンシェルジュ利用ログ閲覧 | ConciergeLogsPage |
+| FR-11-1 🆕 | ポイント係数設定（時間帯・頻度・カロリー） | PointsSettingsPage |
+| FR-11-1 🆕 | クーポン管理（割引率設定・発行済み一覧） | CouponManagementPage |
 
 ---
 
@@ -90,17 +108,20 @@
 | FR-07-1 | 配達エリア確認 | AddressInputScreen |
 | FR-07-2 | 住所管理 | ProfileScreen |
 | — | プッシュ通知（注文ステータス） | Expo Notifications 統合 |
+| FR-09-1〜6 🆕 | AI背徳コンシェルジュスクリーン（入力UI + ストリーミング表示 + メニューリンク） | ConciergeScreen |
+| FR-10-3,4 🆕 | 背徳ポイント残高・ランキング閲覧スクリーン | PointsRankingScreen |
+| FR-10-5 🆕 | 保有クーポン一覧スクリーン | CouponsScreen |
 
 ---
 
 ## カバレッジサマリー
 
-| ユニット | カバーする機能要件数 |
-|---------|-----------------|
-| Unit 1: Foundation | 6（インフラ・共通基盤） |
-| Unit 2: Backend API | 21（全APIエンドポイント） |
-| Unit 3: consumer-web | 14（顧客向けWeb） |
-| Unit 4: admin-web | 6（管理・店舗オーナー向け） |
-| Unit 5: mobile-app | 10（顧客向けモバイル） |
+| ユニット | カバーする機能要件数 | 新機能追加 |
+|---------|-----------------|---------|
+| Unit 1: Foundation | 6 → **9**（インフラ・共通基盤） | Bedrock/Lambda URL/EventBridge/新DDB/新Hooks |
+| Unit 2: Backend API | 21 → **30**（全APIエンドポイント） | ConciergeFunction/PointsFunction/RankingFunction/CouponFunction |
+| Unit 3: consumer-web | 14 → **17**（顧客向けWeb） | ConciergePage/PointsRankingPage/CouponsDisplay |
+| Unit 4: admin-web | 6 → **9**（管理・店舗オーナー向け） | ConciergeLogsPage/PointsSettingsPage/CouponManagementPage |
+| Unit 5: mobile-app | 10 → **13**（顧客向けモバイル） | ConciergeScreen/PointsRankingScreen/CouponsScreen |
 
-> 全機能要件（FR-01〜FR-07, NFR-01〜NFR-06）をカバー済み ✓
+> 全機能要件（FR-01〜FR-11, NFR-01〜NFR-06）をカバー済み ✓

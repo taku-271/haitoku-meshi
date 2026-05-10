@@ -2,6 +2,74 @@
 
 ---
 
+## ━━ 新機能追加 設計判断質問（2026-05-10） ━━
+
+既存アーキテクチャ（Lambda分割・DynamoDB・EventBridge）を踏まえ、  
+新機能「AI背徳コンシェルジュ」「背徳ポイント＆ランキング」の設計判断を確認します。  
+各質問の `[Answer]:` タグの後に回答を記入してください。
+
+---
+
+### Question 1
+**新機能のLambda構成をどうしますか？**
+
+A) ドメイン別3分割: `ConciergeFunciton`（AI推薦）/ `PointsFunction`（ポイント管理）/ `RankingFunction`（集計・クーポン配布）
+B) コンシェルジュ独立 + ポイント/ランキング統合: `ConciergeFunction` / `PointsRankingFunction`
+C) 全機能を既存Lambdaへ統合（例: OrderFunctionにポイント処理を追加）
+D) Other (please describe after [Answer]: tag below)
+
+[Answer]: A
+
+---
+
+### Question 2
+**背徳ポイント算出のタイミングはどうしますか？**
+
+A) 非同期（EventBridge）: OrderFunction が注文完了イベントを発火 → PointsFunction が非同期で受信しポイント計算（注文完了レスポンスに遅延なし）
+B) 同期: OrderFunction の `placeOrder` 処理内で PointsFunction を直接呼び出す（注文確定と同時にポイント付与）
+C) Other (please describe after [Answer]: tag below)
+
+[Answer]: A
+
+---
+
+### Question 3
+**AIコンシェルジュのBedrock呼び出し方式はどうしますか？**
+
+A) 同期レスポンス（ブロッキング）: LambdaがBedrock APIをInvokeし、完全なレスポンスが返るまで待機してからフロントエンドに返す（最大3〜5秒）
+B) ストリーミングレスポンス: Lambda Response Streamingを使用してBedrockの出力をリアルタイムでフロントエンドに流す（逐次表示でUX向上）
+C) Other (please describe after [Answer]: tag below)
+
+[Answer]: B
+
+---
+
+### Question 4
+**ランキング集計・クーポン配布のLambdaトリガーはどうしますか？**
+
+A) EventBridge Scheduled Rule のみ（週次・月次の自動バッチ）: RankingFunctionがポイント集計 + ランキング生成 + クーポン配布を一括実行
+B) 集計と配布を分離: EventBridge → RankingFunction（集計のみ）→ 完了後に CouponFunction（配布のみ）を呼び出す
+C) Other (please describe after [Answer]: tag below)
+
+[Answer]: B
+
+---
+
+## ━━ 実行チェックリスト（回答後に実行） ━━
+
+- [x] Question 1〜4 の回答を分析・矛盾チェック
+- [x] components.md を更新（新コンポーネント追加）
+- [x] component-methods.md を更新（新メソッド追加）
+- [x] services.md を更新（新サービス追加）
+- [x] component-dependency.md を更新（新依存関係追加）
+- [x] application-design.md を更新（統合サマリー更新）
+
+---
+
+## ━━ 初回プロジェクト設計計画（2026-05-07、参照用） ━━
+
+---
+
 ## 実行ステップ
 
 - [x] Step 1: 要件書・コンテキスト分析
